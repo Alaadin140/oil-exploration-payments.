@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" translate="no">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google" content="notranslate" />
   <title>بوابة سداد المساهمات — قسم استكشاف النفط</title>
   <style>
     :root {
@@ -21,7 +22,7 @@
     body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.6; }
     .wrap { max-width: 980px; margin: 0 auto; padding: 20px; }
     .hero {
-      background: linear-gradient(135deg, #1e293b, #0f766e);
+      background: linear-gradient(135deg, #1e293b, var(--accent-2));
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 22px;
@@ -41,7 +42,7 @@
     .btn-sec { background: var(--card); color: var(--text); }
     .btn-ok { background: var(--ok); color: #fff; border-color: var(--ok); }
     .btn-bad { background: var(--bad); color: #fff; border-color: var(--bad); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 18px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -49,13 +50,813 @@
       padding: 16px;
       margin-bottom: 16px;
     }
-    .bank-num { font-size: 20px; font-weight: bold; color: #fbbf24; margin: 6px 0; }
+    .bank-num { font-size: 20px; font-weight: bold; color: #fbbf24; margin: 6px 0; direction: ltr; text-align: right; }
     label { display: block; margin: 10px 0 4px; font-size: 13px; color: #cbd5e1; }
     input, select { width: 100%; background: var(--card-2); color: var(--text); }
-    .weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 8px; }
+    .weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 8px; margin-top: 8px; }
     .week-item {
       display: flex; align-items: center; gap: 6px;
       background: var(--card-2); border: 1px solid var(--border);
-      border-radius: 8px; padding: 8px; font-size: 13px;
+      border-radius: 8px; padding: 8px; font-size: 13px; margin: 0;
     }
-    .week
+    .week-item input { width: auto; }
+    .preview-img { max-width: 240px; max-height: 240px; border-radius: 10px; margin-top: 10px; display: none; border: 1px solid var(--border); }
+    .summary { background: var(--card-2); border: 1px dashed var(--accent); border-radius: 12px; padding: 12px; margin-top: 12px; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid var(--border); padding: 8px; text-align: center; }
+    th { background: var(--card-2); }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; display: inline-block; }
+    .pending { background: #78350f; color: #fef3c7; }
+    .approved { background: #14532d; color: #dcfce7; }
+    .rejected { background: #7f1d1d; color: #fee2e2; }
+    .hidden { display: none; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .err-box { background: #450a0a; border: 1px solid #ef4444; color: #fecaca; padding: 12px; border-radius: 10px; margin-bottom: 14px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="errBox" class="err-box"></div>
+
+    <div class="hero">
+      <h1>بوابة سداد المساهمات الأسبوعية — قسم استكشاف النفط</h1>
+      <p>كلية هندسة النفط والتعدين — جامعة السودان للعلوم والتكنولوجيا | رابطة الدفعتين 30 و31 | الأمين العام: علاء الدين حمدون عبدالله</p>
+    </div>
+
+    <div class="topbar">
+      <button type="button" class="btn-primary" onclick="showTab('pay')">نموذج الدفع</button>
+      <button type="button" class="btn-sec" onclick="openAdminModal()">لوحة المشرف (الأمين العام)</button>
+      <button type="button" class="btn-sec" onclick="showTab('admin')" id="recordsBtn" style="display:none;">السجلات</button>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div><strong>بنك الخرطوم — بنكك</strong></div>
+        <div class="bank-num" id="accBankak">4048607</div>
+        <button type="button" class="btn-sec" onclick="copyAcc('accBankak')">نسخ رقم الحساب</button>
+      </div>
+      <div class="card">
+        <div><strong>بنك أم درمان الوطني — أوكاش</strong></div>
+        <div class="bank-num" id="accOkash">0873001</div>
+        <button type="button" class="btn-sec" onclick="copyAcc('accOkash')">نسخ رقم الحساب</button>
+      </div>
+    </div>
+
+    <div id="tab-pay" class="card">
+      <h2>إرسال إشعار التحويل</h2>
+      <p class="muted">قيمة السهم الأسبوعي: <strong id="sharePriceLabel">3,000</strong> جنيه سوداني — يجب أن يكون الاسم واضحاً على الإشعار.</p>
+      <form id="payForm">
+        <label for="batchSelect">الدفعة</label>
+        <select id="batchSelect" onchange="populateStudents()">
+          <option value="دفعة 31">دفعة 31 (6 طلاب)</option>
+          <option value="دفعة 30">دفعة 30 (19 طالباً)</option>
+        </select>
+
+        <label for="studentSelect">اسم الطالب</label>
+        <select id="studentSelect" required></select>
+
+        <label for="bankSelect">الجهة المحوّل لها</label>
+        <select id="bankSelect" required>
+          <option value="بنك الخرطوم - بنكك (4048607)">بنك الخرطوم - بنكك (4048607)</option>
+          <option value="بنك أم درمان الوطني - أوكاش (0873001)">بنك أم درمان الوطني - أوكاش (0873001)</option>
+        </select>
+
+        <label>الأسابيع المدفوعة</label>
+        <div class="weeks" id="weeksBox"></div>
+
+        <label for="receiptInput">صورة الإشعار (إلزامي)</label>
+        <input type="file" id="receiptInput" accept="image/*" required onchange="previewReceipt()" />
+        <img id="receiptPreview" class="preview-img" alt="معاينة الإشعار" />
+
+        <div class="summary" id="calcSummary">الأسهم المختارة: 0 | الإجمالي: 0 ج.س</div>
+
+        <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="submit" class="btn-primary">حفظ وإرسال الطلب</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="tab-admin" class="card hidden">
+      <h2>لوحة تحكم الأمين العام</h2>
+      <div class="grid">
+        <div>
+          <label for="cfgPrice">قيمة السهم الأسبوعي (ج.س)</label>
+          <input type="number" id="cfgPrice" />
+        </div>
+        <div>
+          <label for="cfgWeeks">عدد الأسابيع</label>
+          <input type="number" id="cfgWeeks" min="1" max="52" />
+        </div>
+        <div>
+          <label for="cfgPin">رمز دخول المشرف الجديد</label>
+          <input type="text" id="cfgPin" />
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="btn-ok" onclick="saveConfig()">حفظ الإعدادات</button>
+        <button type="button" class="btn-sec" onclick="exportCSV()">تصدير CSV (للإكسيل)</button>
+      </div>
+
+      <h3 style="margin-top:22px;">طلبات التحويل</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>الاسم</th>
+              <th>الدفعة</th>
+              <th>الأسابيع</th>
+              <th>المبلغ</th>
+              <th>البنك</th>
+              <th>الإشعار</th>
+              <th>الحالة</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener("error", (ev) => {
+      const box = document.getElementById("errBox");
+      if (box) {
+        box.style.display = "block";
+        box.textContent = "تنبيه برمجي: " + (ev.message || "حدث خطأ غير متوقع");
+      }
+    });
+
+    const STUDENTS = {
+      "دفعة 31": [
+        "أواب تاج السر عثمان",
+        "حسين بابكر عبدالعزيز الشيخ",
+        "محمد الطيب سليمان محمد",
+        "محمد على كور اجاك",
+        "علاء الدين حمدون عبدالله كلول",
+        "علي سليمان علي ابراهيم"
+      ],
+      "دفعة 30": [
+        "احمد عبدالسلام حسن",
+        "احمد عبدالله محمد",
+        "المنتصر بالله حيدر",
+        "ضياء الدين محمد بابكر",
+        "عبدالرحمن فضل عبدالرحمن",
+        "عثمان محمد الطاهر",
+        "عمار ياسر الطيب",
+        "متوكل عبدالقادر ميرغني",
+        "محمد اسماعيل محمد",
+        "محمد الفاتح محمد",
+        "محمد عبدالعظيم محمد",
+        "ياسين سراج الدين ياسين",
+        "ادم صالح ابراهيم",
+        "مضوي عمر الشريف",
+        "تامر عوض الله الزاكي",
+        "عبد الحميد عمر عبدالمحمود",
+        "حمدي سعد الدين",
+        "حسن عبدالله حسن",
+        "محمد شرف الدين"
+      ]
+    };
+
+    const KEY_CFG = "oil_portal_cfg_v1";
+    const KEY_REC = "oil_portal_rec_v1";
+    let isAdmin = false;
+    let currentReceiptData = "";
+
+    function safeStorageGet(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function safeStorageSet(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (_) {
+        alert("تعذر الحفظ في التخزين المحلي (قد تكون الصورة كبيرة جداً).");
+      }
+    }
+
+    function getCfg() {
+      const saved = safeStorageGet(KEY_CFG, null);
+      return {
+        price: Number(saved?.price) > 0 ? Number(saved.price) : 3000,
+        weeks: Number(saved?.weeks) > 0 ? Math.min(52, Number(saved.weeks)) : 12,
+        pin: String(saved?.pin || "3031").trim()
+      };
+    }
+
+    function getRecords() {
+      const data = safeStorageGet(KEY_REC, []);
+      return Array.isArray(data) ? data : [];
+    }
+
+    function setRecords(arr) {
+      safeStorageSet(KEY_REC, arr);
+    }
+
+    function copyAcc(id) {
+      const txt = document.getElementById(id).textContent.trim();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).catch(() => {});
+      }
+      alert("تم نسخ رقم الحساب: " + txt);
+    }
+
+    function populateStudents() {
+      const batch = document.getElementById("batchSelect").value;
+      const sel = document.getElementById("studentSelect");
+      const list = STUDENTS[batch] || [];
+      sel.innerHTML = list.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+    }
+
+    function buildWeeks() {
+      const cfg = getCfg();
+      const box = document.getElementById("weeksBox");
+      let html = "";
+      for (let w = 1; w <= cfg.weeks; w++) {
+        html += `
+          <label class="week-item">
+            <input type="checkbox" class="wk-chk" value="الأسبوع ${w}" onchange="calcSummary()" />
+            <span>الأسبوع ${w}</span>
+          </label>`;
+      }
+      box.innerHTML = html;
+      document.getElementById("sharePriceLabel").textContent = cfg.price.toLocaleString();
+      calcSummary();
+    }
+
+    function calcSummary() {
+      const cfg = getCfg();
+      const count = document.querySelectorAll(".wk-chk:checked").length;
+      document.getElementById("calcSummary").textContent =
+        `الأسهم المختارة: ${count} | الإجمالي: ${(count * cfg.price).toLocaleString()} ج.س`;
+    }
+
+    function previewReceipt() {
+      const file = document.getElementById("receiptInput").files[0];
+      const img = document.getElementById("receiptPreview");
+      if (!file) { currentReceiptData = ""; img.style.display = "none"; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        currentReceiptData = reader.result;
+        img.src = currentReceiptData;
+        img.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    document.getElementById("payForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const weeks = [...document.querySelectorAll(".wk-chk:checked")].map(x => x.value);
+      if (!weeks.length) return alert("يرجى اختيار أسبوع واحد على الأقل.");
+      if (!currentReceiptData) return alert("إرفاق صورة الإشعار إلزامي.");
+
+      const cfg = getCfg();
+      const rec = {
+        id: Date.now(),
+        student: document.getElementById("studentSelect").value,
+        batch: document.getElementById("batchSelect").value,
+        bank: document.getElementById("bankSelect").value,
+        weeks,
+        amount: weeks.length * cfg.price,
+        receipt: currentReceiptData,
+        status: "قيد المراجعة",
+        createdAt: new Date().toLocaleString("ar-SD")
+      };
+      const all = getRecords();
+      all.unshift(rec);
+      setRecords(all);
+
+      alert("تم حفظ طلب الدفع بنجاح. سيقوم الأمين العام بمراجعة الإشعار واعتماده.");
+      e.target.reset();
+      currentReceiptData = "";
+      document.getElementById("receiptPreview").style.display = "none";
+      populateStudents();
+      calcSummary();
+      if (isAdmin) renderRecords();
+    });
+
+    function openAdminModal() {
+      const cfg = getCfg();
+      const pin = prompt("أدخل رمز دخول الأمين العام (الافتراضي 3031):");
+      if (pin === null) return;
+      if (pin.trim() === cfg.pin) {
+        isAdmin = true;
+        document.getElementById("recordsBtn").style.display = "inline-block";
+        document.getElementById("cfgPrice").value = cfg.price;
+        document.getElementById("cfgWeeks").value = cfg.weeks;
+        document.getElementById("cfgPin").value = cfg.pin;
+        showTab("admin");
+        renderRecords();
+      } else {
+        alert("رمز الدخول غير صحيح.");
+      }
+    }
+
+    function showTab(name) {
+      if (name === "admin" && !isAdmin) return openAdminModal();
+      document.getElementById("tab-pay").classList.toggle("hidden", name !== "pay");
+      document.getElementById("tab-admin").classList.toggle("hidden", name !== "admin");
+    }
+
+    function saveConfig() {
+      const price = Number(document.getElementById("cfgPrice").value) || 3000;
+      const weeks = Math.max(1, Math.min(52, Number(document.getElementById("cfgWeeks").value) || 12));
+      const pin = (document.getElementById("cfgPin").value || "3031").trim();
+      safeStorageSet(KEY_CFG, { price, weeks, pin });
+      buildWeeks();
+      alert("تم حفظ الإعدادات.");
+    }
+
+    function setStatus(id, status) {
+      const all = getRecords().map(r => r.id === id ? { ...r, status } : r);
+      setRecords(all);
+      renderRecords();
+    }
+
+    function renderRecords() {
+      const tbody = document.getElementById("recordsBody");
+      const all = getRecords();
+      if (!all.length) {
+        tbody.innerHTML = `<tr><td colspan="8">لا توجد طلبات مسجلة على هذا الجهاز.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = all.map(r => {
+        const cls = r.status === "معتمد" ? "approved" : r.status === "مرفوض" ? "rejected" : "pending";
+        return `
+          <tr>
+            <td>${escapeHtml(r.student)}</td>
+            <td>${escapeHtml(r.batch)}</td>
+            <td>${escapeHtml((r.weeks || []).join("، "))}</td>
+            <td>${Number(r.amount || 0).toLocaleString()}</td>
+            <td>${escapeHtml(r.bank)}</td>
+            <td><a href="${escapeHtml(r.receipt)}" target="_blank" rel="noopener" style="color:#38bdf8;">عرض الصورة</a></td>
+            <td><span class="badge ${cls}">${escapeHtml(r.status)}</span></td>
+            <td>
+              <button type="button" class="btn-ok" onclick="setStatus(${r.id},'معتمد')">اعتماد</button>
+              <button type="button" class="btn-bad" onclick="setStatus(${r.id},'مرفوض')">رفض</button>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    function exportCSV() {
+      const rows = [["الاسم", "الدفعة", "البنك", "الأسابيع", "المبلغ", "الحالة", "التاريخ"]];
+      getRecords().forEach(r => rows.push([r.student, r.batch, r.bank, (r.weeks || []).join(" | "), r.amount, r.status, r.createdAt]));
+      const csv = "\uFEFF" + rows.map(row => row.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "مدفوعات_استكشاف_النفط.csv";
+      a.click();
+    }
+
+    populateStudents();
+    buildWeeks();
+  </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" translate="no">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google" content="notranslate" />
+  <title>بوابة سداد المساهمات — قسم استكشاف النفط</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #162032;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #d97706;
+      --accent-2: #0f766e;
+      --border: #334155;
+      --ok: #16a34a;
+      --bad: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.6; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 20px; }
+    .hero {
+      background: linear-gradient(135deg, #1e293b, var(--accent-2));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 18px;
+    }
+    .hero h1 { margin: 0 0 6px; font-size: 22px; }
+    .hero p { margin: 0; color: #e2e8f0; font-size: 14px; }
+    .topbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    button, select, input {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      font-size: 14px;
+    }
+    button { cursor: pointer; font-weight: bold; }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-sec { background: var(--card); color: var(--text); }
+    .btn-ok { background: var(--ok); color: #fff; border-color: var(--ok); }
+    .btn-bad { background: var(--bad); color: #fff; border-color: var(--bad); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .bank-num { font-size: 20px; font-weight: bold; color: #fbbf24; margin: 6px 0; direction: ltr; text-align: right; }
+    label { display: block; margin: 10px 0 4px; font-size: 13px; color: #cbd5e1; }
+    input, select { width: 100%; background: var(--card-2); color: var(--text); }
+    .weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 8px; margin-top: 8px; }
+    .week-item {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px; font-size: 13px; margin: 0;
+    }
+    .week-item input { width: auto; }
+    .preview-img { max-width: 240px; max-height: 240px; border-radius: 10px; margin-top: 10px; display: none; border: 1px solid var(--border); }
+    .summary { background: var(--card-2); border: 1px dashed var(--accent); border-radius: 12px; padding: 12px; margin-top: 12px; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border: 1px solid var(--border); padding: 8px; text-align: center; }
+    th { background: var(--card-2); }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; display: inline-block; }
+    .pending { background: #78350f; color: #fef3c7; }
+    .approved { background: #14532d; color: #dcfce7; }
+    .rejected { background: #7f1d1d; color: #fee2e2; }
+    .hidden { display: none; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .err-box { background: #450a0a; border: 1px solid #ef4444; color: #fecaca; padding: 12px; border-radius: 10px; margin-bottom: 14px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="errBox" class="err-box"></div>
+
+    <div class="hero">
+      <h1>بوابة سداد المساهمات الأسبوعية — قسم استكشاف النفط</h1>
+      <p>كلية هندسة النفط والتعدين — جامعة السودان للعلوم والتكنولوجيا | رابطة الدفعتين 30 و31 | الأمين العام: علاء الدين حمدون عبدالله</p>
+    </div>
+
+    <div class="topbar">
+      <button type="button" class="btn-primary" onclick="showTab('pay')">نموذج الدفع</button>
+      <button type="button" class="btn-sec" onclick="openAdminModal()">لوحة المشرف (الأمين العام)</button>
+      <button type="button" class="btn-sec" onclick="showTab('admin')" id="recordsBtn" style="display:none;">السجلات</button>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div><strong>بنك الخرطوم — بنكك</strong></div>
+        <div class="bank-num" id="accBankak">4048607</div>
+        <button type="button" class="btn-sec" onclick="copyAcc('accBankak')">نسخ رقم الحساب</button>
+      </div>
+      <div class="card">
+        <div><strong>بنك أم درمان الوطني — أوكاش</strong></div>
+        <div class="bank-num" id="accOkash">0873001</div>
+        <button type="button" class="btn-sec" onclick="copyAcc('accOkash')">نسخ رقم الحساب</button>
+      </div>
+    </div>
+
+    <div id="tab-pay" class="card">
+      <h2>إرسال إشعار التحويل</h2>
+      <p class="muted">قيمة السهم الأسبوعي: <strong id="sharePriceLabel">3,000</strong> جنيه سوداني — يجب أن يكون الاسم واضحاً على الإشعار.</p>
+      <form id="payForm">
+        <label for="batchSelect">الدفعة</label>
+        <select id="batchSelect" onchange="populateStudents()">
+          <option value="دفعة 31">دفعة 31 (6 طلاب)</option>
+          <option value="دفعة 30">دفعة 30 (19 طالباً)</option>
+        </select>
+
+        <label for="studentSelect">اسم الطالب</label>
+        <select id="studentSelect" required></select>
+
+        <label for="bankSelect">الجهة المحوّل لها</label>
+        <select id="bankSelect" required>
+          <option value="بنك الخرطوم - بنكك (4048607)">بنك الخرطوم - بنكك (4048607)</option>
+          <option value="بنك أم درمان الوطني - أوكاش (0873001)">بنك أم درمان الوطني - أوكاش (0873001)</option>
+        </select>
+
+        <label>الأسابيع المدفوعة</label>
+        <div class="weeks" id="weeksBox"></div>
+
+        <label for="receiptInput">صورة الإشعار (إلزامي)</label>
+        <input type="file" id="receiptInput" accept="image/*" required onchange="previewReceipt()" />
+        <img id="receiptPreview" class="preview-img" alt="معاينة الإشعار" />
+
+        <div class="summary" id="calcSummary">الأسهم المختارة: 0 | الإجمالي: 0 ج.س</div>
+
+        <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="submit" class="btn-primary">حفظ وإرسال الطلب</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="tab-admin" class="card hidden">
+      <h2>لوحة تحكم الأمين العام</h2>
+      <div class="grid">
+        <div>
+          <label for="cfgPrice">قيمة السهم الأسبوعي (ج.س)</label>
+          <input type="number" id="cfgPrice" />
+        </div>
+        <div>
+          <label for="cfgWeeks">عدد الأسابيع</label>
+          <input type="number" id="cfgWeeks" min="1" max="52" />
+        </div>
+        <div>
+          <label for="cfgPin">رمز دخول المشرف الجديد</label>
+          <input type="text" id="cfgPin" />
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="btn-ok" onclick="saveConfig()">حفظ الإعدادات</button>
+        <button type="button" class="btn-sec" onclick="exportCSV()">تصدير CSV (للإكسيل)</button>
+      </div>
+
+      <h3 style="margin-top:22px;">طلبات التحويل</h3>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>الاسم</th>
+              <th>الدفعة</th>
+              <th>الأسابيع</th>
+              <th>المبلغ</th>
+              <th>البنك</th>
+              <th>الإشعار</th>
+              <th>الحالة</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener("error", (ev) => {
+      const box = document.getElementById("errBox");
+      if (box) {
+        box.style.display = "block";
+        box.textContent = "تنبيه برمجي: " + (ev.message || "حدث خطأ غير متوقع");
+      }
+    });
+
+    const STUDENTS = {
+      "دفعة 31": [
+        "أواب تاج السر عثمان",
+        "حسين بابكر عبدالعزيز الشيخ",
+        "محمد الطيب سليمان محمد",
+        "محمد على كور اجاك",
+        "علاء الدين حمدون عبدالله كلول",
+        "علي سليمان علي ابراهيم"
+      ],
+      "دفعة 30": [
+        "احمد عبدالسلام حسن",
+        "احمد عبدالله محمد",
+        "المنتصر بالله حيدر",
+        "ضياء الدين محمد بابكر",
+        "عبدالرحمن فضل عبدالرحمن",
+        "عثمان محمد الطاهر",
+        "عمار ياسر الطيب",
+        "متوكل عبدالقادر ميرغني",
+        "محمد اسماعيل محمد",
+        "محمد الفاتح محمد",
+        "محمد عبدالعظيم محمد",
+        "ياسين سراج الدين ياسين",
+        "ادم صالح ابراهيم",
+        "مضوي عمر الشريف",
+        "تامر عوض الله الزاكي",
+        "عبد الحميد عمر عبدالمحمود",
+        "حمدي سعد الدين",
+        "حسن عبدالله حسن",
+        "محمد شرف الدين"
+      ]
+    };
+
+    const KEY_CFG = "oil_portal_cfg_v1";
+    const KEY_REC = "oil_portal_rec_v1";
+    let isAdmin = false;
+    let currentReceiptData = "";
+
+    function safeStorageGet(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function safeStorageSet(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (_) {
+        alert("تعذر الحفظ في التخزين المحلي (قد تكون الصورة كبيرة جداً).");
+      }
+    }
+
+    function getCfg() {
+      const saved = safeStorageGet(KEY_CFG, null);
+      return {
+        price: Number(saved?.price) > 0 ? Number(saved.price) : 3000,
+        weeks: Number(saved?.weeks) > 0 ? Math.min(52, Number(saved.weeks)) : 12,
+        pin: String(saved?.pin || "3031").trim()
+      };
+    }
+
+    function getRecords() {
+      const data = safeStorageGet(KEY_REC, []);
+      return Array.isArray(data) ? data : [];
+    }
+
+    function setRecords(arr) {
+      safeStorageSet(KEY_REC, arr);
+    }
+
+    function copyAcc(id) {
+      const txt = document.getElementById(id).textContent.trim();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).catch(() => {});
+      }
+      alert("تم نسخ رقم الحساب: " + txt);
+    }
+
+    function populateStudents() {
+      const batch = document.getElementById("batchSelect").value;
+      const sel = document.getElementById("studentSelect");
+      const list = STUDENTS[batch] || [];
+      sel.innerHTML = list.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+    }
+
+    function buildWeeks() {
+      const cfg = getCfg();
+      const box = document.getElementById("weeksBox");
+      let html = "";
+      for (let w = 1; w <= cfg.weeks; w++) {
+        html += `
+          <label class="week-item">
+            <input type="checkbox" class="wk-chk" value="الأسبوع ${w}" onchange="calcSummary()" />
+            <span>الأسبوع ${w}</span>
+          </label>`;
+      }
+      box.innerHTML = html;
+      document.getElementById("sharePriceLabel").textContent = cfg.price.toLocaleString();
+      calcSummary();
+    }
+
+    function calcSummary() {
+      const cfg = getCfg();
+      const count = document.querySelectorAll(".wk-chk:checked").length;
+      document.getElementById("calcSummary").textContent =
+        `الأسهم المختارة: ${count} | الإجمالي: ${(count * cfg.price).toLocaleString()} ج.س`;
+    }
+
+    function previewReceipt() {
+      const file = document.getElementById("receiptInput").files[0];
+      const img = document.getElementById("receiptPreview");
+      if (!file) { currentReceiptData = ""; img.style.display = "none"; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        currentReceiptData = reader.result;
+        img.src = currentReceiptData;
+        img.style.display = "block";
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    document.getElementById("payForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const weeks = [...document.querySelectorAll(".wk-chk:checked")].map(x => x.value);
+      if (!weeks.length) return alert("يرجى اختيار أسبوع واحد على الأقل.");
+      if (!currentReceiptData) return alert("إرفاق صورة الإشعار إلزامي.");
+
+      const cfg = getCfg();
+      const rec = {
+        id: Date.now(),
+        student: document.getElementById("studentSelect").value,
+        batch: document.getElementById("batchSelect").value,
+        bank: document.getElementById("bankSelect").value,
+        weeks,
+        amount: weeks.length * cfg.price,
+        receipt: currentReceiptData,
+        status: "قيد المراجعة",
+        createdAt: new Date().toLocaleString("ar-SD")
+      };
+      const all = getRecords();
+      all.unshift(rec);
+      setRecords(all);
+
+      alert("تم حفظ طلب الدفع بنجاح. سيقوم الأمين العام بمراجعة الإشعار واعتماده.");
+      e.target.reset();
+      currentReceiptData = "";
+      document.getElementById("receiptPreview").style.display = "none";
+      populateStudents();
+      calcSummary();
+      if (isAdmin) renderRecords();
+    });
+
+    function openAdminModal() {
+      const cfg = getCfg();
+      const pin = prompt("أدخل رمز دخول الأمين العام (الافتراضي 3031):");
+      if (pin === null) return;
+      if (pin.trim() === cfg.pin) {
+        isAdmin = true;
+        document.getElementById("recordsBtn").style.display = "inline-block";
+        document.getElementById("cfgPrice").value = cfg.price;
+        document.getElementById("cfgWeeks").value = cfg.weeks;
+        document.getElementById("cfgPin").value = cfg.pin;
+        showTab("admin");
+        renderRecords();
+      } else {
+        alert("رمز الدخول غير صحيح.");
+      }
+    }
+
+    function showTab(name) {
+      if (name === "admin" && !isAdmin) return openAdminModal();
+      document.getElementById("tab-pay").classList.toggle("hidden", name !== "pay");
+      document.getElementById("tab-admin").classList.toggle("hidden", name !== "admin");
+    }
+
+    function saveConfig() {
+      const price = Number(document.getElementById("cfgPrice").value) || 3000;
+      const weeks = Math.max(1, Math.min(52, Number(document.getElementById("cfgWeeks").value) || 12));
+      const pin = (document.getElementById("cfgPin").value || "3031").trim();
+      safeStorageSet(KEY_CFG, { price, weeks, pin });
+      buildWeeks();
+      alert("تم حفظ الإعدادات.");
+    }
+
+    function setStatus(id, status) {
+      const all = getRecords().map(r => r.id === id ? { ...r, status } : r);
+      setRecords(all);
+      renderRecords();
+    }
+
+    function renderRecords() {
+      const tbody = document.getElementById("recordsBody");
+      const all = getRecords();
+      if (!all.length) {
+        tbody.innerHTML = `<tr><td colspan="8">لا توجد طلبات مسجلة على هذا الجهاز.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = all.map(r => {
+        const cls = r.status === "معتمد" ? "approved" : r.status === "مرفوض" ? "rejected" : "pending";
+        return `
+          <tr>
+            <td>${escapeHtml(r.student)}</td>
+            <td>${escapeHtml(r.batch)}</td>
+            <td>${escapeHtml((r.weeks || []).join("، "))}</td>
+            <td>${Number(r.amount || 0).toLocaleString()}</td>
+            <td>${escapeHtml(r.bank)}</td>
+            <td><a href="${escapeHtml(r.receipt)}" target="_blank" rel="noopener" style="color:#38bdf8;">عرض الصورة</a></td>
+            <td><span class="badge ${cls}">${escapeHtml(r.status)}</span></td>
+            <td>
+              <button type="button" class="btn-ok" onclick="setStatus(${r.id},'معتمد')">اعتماد</button>
+              <button type="button" class="btn-bad" onclick="setStatus(${r.id},'مرفوض')">رفض</button>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    function exportCSV() {
+      const rows = [["الاسم", "الدفعة", "البنك", "الأسابيع", "المبلغ", "الحالة", "التاريخ"]];
+      getRecords().forEach(r => rows.push([r.student, r.batch, r.bank, (r.weeks || []).join(" | "), r.amount, r.status, r.createdAt]));
+      const csv = "\uFEFF" + rows.map(row => row.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "مدفوعات_استكشاف_النفط.csv";
+      a.click();
+    }
+
+    populateStudents();
+    buildWeeks();
+  </script>
+</body>
+</html>
